@@ -34,10 +34,36 @@ See [Ultralytics YOLO-NAS Documentation](https://docs.ultralytics.com/models/yol
 ## Output
 
 - Input: `yolo_nas_s.pt` (pretrained model)
-- Output: `yolo_nas_s.onnx` (ONNX format, ~47MB)
+- Output: Three ONNX models (~47MB each):
+  - `yolo_nas_s_320.onnx` - 320x320 (fastest, multi-camera)
+  - `yolo_nas_s_416.onnx` - 416x416 (balanced, single camera)
+  - `yolo_nas_s_640.onnx` - 640x640 (best accuracy, single camera)
+
+## Choosing Model Size
+
+- **Single camera with good hardware**: Use 640x640 for best accuracy
+- **Single camera with limited hardware**: Use 416x416 for balanced performance
+- **Multiple cameras or low-end hardware**: Use 320x320 for speed
 
 ## Frigate Configuration
 
+### For 640x640 (recommended for single camera):
+```yaml
+detectors:
+  onnx:
+    type: onnx
+
+model:
+  model_type: yolonas
+  width: 640
+  height: 640
+  input_pixel_format: bgr
+  input_tensor: nchw
+  path: /config/yolo_nas_s_640.onnx
+  labelmap_path: /labelmap/coco-80.txt
+```
+
+### For 320x320 (fastest, multi-camera):
 ```yaml
 detectors:
   onnx:
@@ -49,9 +75,11 @@ model:
   height: 320
   input_pixel_format: bgr
   input_tensor: nchw
-  path: /config/yolo_nas_s.onnx
+  path: /config/yolo_nas_s_320.onnx
   labelmap_path: /labelmap/coco-80.txt
 ```
+
+See [yolo-howto.md](yolo-howto.md) for 416x416 and hardware acceleration options.
 
 ## License
 

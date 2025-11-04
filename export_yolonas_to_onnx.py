@@ -18,20 +18,17 @@ def patched_load(*args, **kwargs):
 
 torch.load = patched_load
 
-def export_yolonas_to_onnx():
+def load_model():
+    """Load the YOLO-NAS model from checkpoint."""
     print("Loading YOLO-NAS model from yolo_nas_s.pt...")
     
-    # The .pt file might be a full model, not just weights
-    # Try loading it directly
     try:
         model = torch.load("yolo_nas_s.pt", map_location='cpu')
         print(f"Loaded model type: {type(model)}")
         
-        # If it's already a model, just use it
         if isinstance(model, torch.nn.Module):
             print("Model loaded directly from checkpoint")
         else:
-            # It's a state dict, load with super-gradients
             print("Loading with super-gradients...")
             model = models.get("yolo_nas_s", num_classes=80, checkpoint_path="yolo_nas_s.pt")
     except Exception as e:
@@ -40,23 +37,20 @@ def export_yolonas_to_onnx():
         model = models.get("yolo_nas_s", pretrained_weights="coco")
     
     model.eval()
+    return model
+
+def export_model_size(model, img_size):
+    """Export model to ONNX for a specific input size."""
+    output_file = f"yolo_nas_s_{img_size}.onnx"
     
-    # Export parameters matching Frigate requirements
-    # Using 320x320 as recommended by Frigate docs for better performance
-    img_size = 320
-    batch_size = 1
-    
-    # Create dummy input
-    dummy_input = torch.randn(batch_size, 3, img_size, img_size)
-    
-    output_file = "yolo_nas_s.onnx"
-    
+    print(f"\n{'='*60}")
     print(f"Exporting to ONNX format (input size: {img_size}x{img_size})...")
+    print(f"{'='*60}")
     
     # Export to ONNX
     model.export(
         output=output_file,
-        engine="onnxruntime",  # Use onnxruntime engine
+        engine="onnxruntime",
         input_image_shape=(img_size, img_size),
         onnx_simplify=True,
         onnx_export_kwargs={
@@ -68,22 +62,69 @@ def export_yolonas_to_onnx():
     )
     
     print(f"✓ Successfully exported to {output_file}")
-    print(f"\nModel details:")
-    print(f"  - Input size: {img_size}x{img_size}")
-    print(f"  - Format: ONNX")
-    print(f"  - Batch size: {batch_size}")
-    print(f"\nFrigate configuration:")
-    print(f"""
-detectors:
+    return output_file
+
+def export_yolonas_to_onnx():
+    """Export YOLO-NAS model to multiple ONNX formats."""
+    # Load model once
+    model = load_model()
+    
+    # Export multiple sizes
+    # 320: Fastest, lowest accuracy (Frigate recommended for multi-camera)
+    # 416: Balanced performance and accuracy
+    # 640: Best accuracy, higher computational cost
+    sizes = [320, 416, 640]
+    
+    print("\n" + "="*60)
+    print("YOLO-NAS ONNX Export")
+    print("="*60)
+    print(f"Exporting {len(sizes)} different input sizes: {sizes}")
+    print("="*60)
+    
+    exported_files = []
+    for size in sizes:
+        try:
+            output_file = export_model_size(model, size)
+            exported_files.append((size, output_file))
+        except Exception as e:
+            print(f"✗ Failed to export {size}x{size}: {e}")
+    
+    # Print summary
+    print("\n" + "="*60)
+    print("EXPORT SUMMARY")
+    print("="*60)
+    
+    for size, filename in exported_files:
+        import os
+        file_size_mb = os.path.getsize(filename) / (1024 * 1024)
+        print(f"\n{filename}:")
+        print(f"  - Input size: {size}x{size}")
+        print(f"  - File size: {file_size_mb:.1f} MB")
+        print(f"  - Use case: ", end="")
+        if size == 320:
+            print("Multi-camera setups, lower-end hardware")
+        elif size == 416:
+            print("Single camera, balanced performance")
+        elif size == 640:
+            print("Best accuracy, requires good hardware")
+    
+    # Print Frigate configuration examples
+    print("\n" + "="*60)
+    print("FRIGATE CONFIGURATION EXAMPLES")
+    print("="*60)
+    
+    for size, filename in exported_files:
+        print(f"\n# For {size}x{size} model:")
+        print(f"""detectors:
   onnx:
     type: onnx
 model:
   model_type: yolonas
-  width: {img_size}
-  height: {img_size}
+  width: {size}
+  height: {size}
   input_pixel_format: bgr
   input_tensor: nchw
-  path: /config/yolo_nas_s.onnx
+  path: /config/{filename}
   labelmap_path: /labelmap/coco-80.txt
 """)
 
