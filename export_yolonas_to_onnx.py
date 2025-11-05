@@ -6,6 +6,7 @@ Based on Frigate's recommended export settings
 
 import torch
 from super_gradients.training import models
+from super_gradients.conversion.conversion_enums import DetectionOutputFormatMode
 
 # Monkey patch torch.load to handle the checkpoint file
 # This is safe since we trust the yolo_nas_s.pt file
@@ -47,11 +48,12 @@ def export_model_size(model, img_size):
     print(f"Exporting to ONNX format (input size: {img_size}x{img_size})...")
     print(f"{'='*60}")
     
-    # Export to ONNX
+    # Export to ONNX with FLAT_FORMAT - CRITICAL for Frigate compatibility
     model.export(
         output=output_file,
         engine="onnxruntime",
         input_image_shape=(img_size, img_size),
+        output_predictions_format=DetectionOutputFormatMode.FLAT_FORMAT,  # Critical for Frigate
         onnx_simplify=True,
         onnx_export_kwargs={
             "opset_version": 11,

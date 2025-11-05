@@ -102,9 +102,12 @@ The export uses these optimized settings for Frigate:
 
 - **Input sizes**: 320x320, 416x416, and 640x640
 - **Format**: ONNX with NCHW tensor layout
+- **Output format**: FLAT_FORMAT (required by Frigate - single output tensor)
 - **Pixel format**: BGR (OpenCV compatible)
 - **Opset version**: 11
 - **Batch size**: 1
+
+**Important**: YOLO-NAS models must be exported with `DetectionOutputFormatMode.FLAT_FORMAT` to work with Frigate. The export script automatically includes this critical setting.
 
 ## Step 5: Deploy to Frigate
 
@@ -224,6 +227,13 @@ Each ONNX file is ~47MB regardless of input size. The input size affects process
 - **For multiple cameras**: Use 320x320 for best performance
 - **CPU-only systems**: Consider using OpenVINO detector type for better performance
 - **Multiple detectors**: Can be configured if you have sufficient GPU resources
+
+### Model Export Errors
+
+If you see errors like "YoloNAS models must be exported in flat format" or "Found 4 outputs" when loading in Frigate:
+- This means you're using an older export that doesn't have FLAT_FORMAT
+- Re-run the export script - it now includes `output_predictions_format=DetectionOutputFormatMode.FLAT_FORMAT`
+- The correct export should produce models with only 1 output tensor
 
 ### Choosing Between Sizes
 
